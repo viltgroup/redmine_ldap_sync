@@ -45,10 +45,10 @@
     <% if schedule.schedule_last_run_at.present? || schedule.schedule_next_run_at.present? %>
     <div class="schedule-status">
       <% if schedule.schedule_last_run_at.present? %>
-        <div>📅 <%= l(:label_last_run) %>: <strong><%= Time.parse(schedule.schedule_last_run_at.to_s).localtime.strftime('%Y-%m-%d %H:%M') rescue schedule.schedule_last_run_at %></strong></div>
+        <div><span class="icon"><%= sprite_icon('calendar-event', l(:label_last_run), plugin: 'redmine_ldap_sync') %></span>: <strong><%= Time.parse(schedule.schedule_last_run_at.to_s).localtime.strftime('%Y-%m-%d %H:%M') rescue schedule.schedule_last_run_at %></strong></div>
       <% end %>
       <% if schedule.schedule_next_run_at.present? %>
-        <div>⏭ <%= l(:label_next_run) %>: <strong><%= Time.parse(schedule.schedule_next_run_at.to_s).localtime.strftime('%Y-%m-%d %H:%M') rescue schedule.schedule_next_run_at %></strong></div>
+        <div><span class="icon"><%= sprite_icon('player-track-next', l(:label_next_run), plugin: 'redmine_ldap_sync') %></span>: <strong><%= Time.parse(schedule.schedule_next_run_at.to_s).localtime.strftime('%Y-%m-%d %H:%M') rescue schedule.schedule_next_run_at %></strong></div>
       <% end %>
     </div>
     <% end %>

@@ -1,0 +1,26 @@
+<?xml version="1.0"?>
+<!--
+  Icons from Tabler Icons (https://tabler.io/icons), MIT licence,
+  Copyright (c) 2020-2024 Pawel Kuna. Same source and release (v3.43.0) Redmine
+  core uses for its own sprite, so these match visually. Structure mirrors
+  Redmine's app/assets/images/icons.svg: stroke, fill and stroke-width come from
+  the svg.icon-svg rule in core's stylesheet, so they are deliberately not set here.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" class="icon--sprite">
+  <defs>
+    <symbol viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" id="icon--calendar-event">
+      <path d="M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12"/>
+      <path d="M16 3l0 4"/>
+      <path d="M8 3l0 4"/>
+      <path d="M4 11l16 0"/>
+      <path d="M8 15h2v2h-2l0 -2"/>
+    </symbol>
+    <symbol viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" id="icon--player-play">
+      <path d="M7 4v16l13 -8l-13 -8"/>
+    </symbol>
+    <symbol viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" id="icon--player-track-next">
+      <path d="M3 5v14l8 -7l-8 -7"/>
+      <path d="M14 5v14l8 -7l-8 -7"/>
+    </symbol>
+  </defs>
+</svg>

@@ -5,19 +5,6 @@
 
 fieldset.box legend { padding-left: 2px; background-image: none; cursor: default; }
 
-/* Redmine 6 automatikusan generált ikonját elrejtjük */
-#admin-menu a.ldap-sync-menu::before {
-  content: '' !important;
-  background-image: url('../images/icon-ldap-sync.svg') !important;
-  background-repeat: no-repeat !important;
-  background-size: 1em 1em !important;
-  background-position: center !important;
-  filter: brightness(0) !important;
-  width: 1em !important;
-  height: 1em !important;
-  font-size: 1em !important;
-}
-
 tr.ldap_setting.disabled { color: #AAAAAA; }
 tr.ldap_setting.disabled a { color: #AAAAAA; }
 

@@ -23,6 +23,7 @@ Redmine::Plugin.register :redmine_ldap_sync do
   menu :admin_menu, :ldap_sync,
        { :controller => 'ldap_settings', :action => 'index' },
        :caption => :label_ldap_synchronization,
+       :icon => 'reload',
        :html => { :class => 'icon icon-reload' }
 end
 

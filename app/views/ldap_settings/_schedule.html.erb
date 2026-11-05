@@ -22,9 +22,9 @@
   <p>
     <button type="button" id="run-now-btn" class="icon icon-play"
             data-url="<%= run_now_ldap_setting_path(@ldap_setting) %>">
-      <%= l(:button_run_now) %>
+      <%= sprite_icon('player-play', l(:button_run_now), plugin: 'redmine_ldap_sync') %>
     </button>
-    <span id="run-now-spinner" style="display:none; margin-left:8px;">⏳ Running...</span>
+    <span id="run-now-spinner" class="icon" style="display:none; margin-left:8px;"><%= sprite_icon('loader', 'Running...', css_class: 'svg-loader') %></span>
   </p>
   <div id="run-now-result" style="display:none; margin-top:8px;">
     <pre id="run-now-output"></pre>

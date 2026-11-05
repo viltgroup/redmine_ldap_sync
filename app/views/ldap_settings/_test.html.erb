@@ -29,7 +29,7 @@
   <p>
     <button type="button" id="commit-test" class="icon icon-play"
             data-test-url="<%= url_for(:action => 'test', :id => f.object.id, :format => 'text') %>">
-      <%= l(:button_execute) %>
+      <%= sprite_icon('player-play', l(:button_execute), plugin: 'redmine_ldap_sync') %>
     </button>
   </p>
 

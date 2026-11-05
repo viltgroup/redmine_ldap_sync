@@ -207,7 +207,7 @@
 
     $('#run-now-output').text('');
     $('#run-now-result').show();
-    $('#run-now-output').text('⏳ Starting sync...');
+    $('#run-now-output').text('Starting sync...');
     $('#run-now-spinner').show();
     $btn.prop('disabled', true);
 

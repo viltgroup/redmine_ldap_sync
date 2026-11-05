@@ -6,9 +6,9 @@ module LdapSettingsHelper
 
   def change_status_link(config)
     if config.active?
-      link_to l(:button_disable), disable_ldap_setting_path(config), :method => :put, :class => 'icon icon-lock'
+      link_to sprite_icon('lock', l(:button_disable)), disable_ldap_setting_path(config), :method => :put, :class => 'icon icon-lock'
     else
-      link_to l(:button_enable), enable_ldap_setting_path(config), :method => :put, :class => 'icon icon-unlock'
+      link_to sprite_icon('unlock', l(:button_enable)), enable_ldap_setting_path(config), :method => :put, :class => 'icon icon-unlock'
     end
   end
 
