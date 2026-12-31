@@ -191,6 +191,16 @@ When nothing changed, only the first line is logged. For the rake tasks, `LOG_LE
 bundle exec rake redmine:plugins:ldap_sync:sync_all LOG_LEVEL=debug RAILS_ENV=production
 ```
 
+### Dry run
+
+To preview what a synchronization would do, add `DRY_RUN=1` to any of the rake tasks:
+
+```bash
+bundle exec rake redmine:plugins:ldap_sync:sync_all DRY_RUN=1 RAILS_ENV=production
+```
+
+It runs the real synchronization inside a database transaction, logs the same block with the prefix `[LDAP sync dry run]` and then undoes everything. No e-mails are sent. The records it changes stay locked until it ends, so avoid running it at busy times.
+
 ---
 
 ## Testing the Connection

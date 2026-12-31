@@ -5,12 +5,12 @@ module LdapSync
   # for each kind of problem. Without changes or problems the block is a single line.
   class SyncReport
 
-    PREFIX    = '[LDAP sync]'
     # Names listed for each kind of problem, the same one can affect many users
     MAX_NAMES = 5
 
-    def initialize(source_name)
+    def initialize(source_name, dry_run: false)
       @source_name = clean(source_name)
+      @dry_run     = dry_run
       @started_at  = now
       @checked     = Hash.new(0)
       @skipped     = []
@@ -40,7 +40,8 @@ module LdapSync
     end
 
     def to_s
-      [header, *change_lines, *problem_lines].map {|line| "#{PREFIX} #{line}" }.join("\n")
+      prefix = @dry_run ? '[LDAP sync dry run]' : '[LDAP sync]'
+      [header, *change_lines, *problem_lines].map {|line| "#{prefix} #{line}" }.join("\n")
     end
 
     private
@@ -55,6 +56,7 @@ module LdapSync
         end
         parts << pluralize(@problems.values.sum(&:size), 'problem') if @problems.any?
         parts << "stopped by an error: #{@error}" if @error
+        parts << 'nothing was saved' if @dry_run
 
         "#{@source_name}: #{parts.join('; ')}"
       end

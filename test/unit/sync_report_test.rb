@@ -43,6 +43,14 @@ class SyncReportTest < ActiveSupport::TestCase
     assert_include 'stopped by an error: connection reset', @report.to_s
   end
 
+  test "should tell a dry run apart on every line" do
+    report = LdapSync::SyncReport.new('LDAP test server', :dry_run => true)
+    report.change :user, 'loadgeek', 'updated mail'
+
+    assert report.to_s.lines.all? {|line| line.start_with? '[LDAP sync dry run] ' }
+    assert_include 'nothing was saved', report.to_s
+  end
+
   test "should accept binary values" do
     @report.problem 'could not create user', "caf\xC9".b, 'Email cannot be blank'
 

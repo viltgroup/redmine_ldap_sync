@@ -403,6 +403,24 @@ class AuthSourceLdapTest < ActiveSupport::TestCase
     assert_include 'and 1 already created', actual
   end
 
+  test "#dry_run should log the changes and save nothing" do
+    AuthSourceLdap.running_rake!
+    AuthSourceLdap.trace_level = :summary
+
+    old_stdout, $stdout = $stdout, StringIO.new
+
+    assert_no_difference ['User.count', 'Group.count', 'EmailAddress.count', 'ActionMailer::Base.deliveries.size'] do
+      @auth_source.dry_run { @auth_source.sync_all }
+    end
+
+    actual, $stdout = $stdout.string, old_stdout
+
+    assert_include '[LDAP sync dry run]   user microunit: created', actual
+    assert User.find_by_login('someone').active?
+  ensure
+    $stdout = old_stdout if old_stdout
+  end
+
   test "#sync_users should sync with dynamic groups" do
     @ldap_setting.fixed_group = nil
     @ldap_setting.dyngroups = 'enabled'

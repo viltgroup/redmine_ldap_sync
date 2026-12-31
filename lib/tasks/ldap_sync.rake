@@ -9,7 +9,7 @@ namespace :redmine do
         init_task
 
         AuthSourceLdap.activate_users! unless ENV['ACTIVATE_USERS'].nil?
-        AuthSourceLdap.all.each do |as|
+        each_auth_source do |as|
           trace "Synchronizing '#{as.name}' users..."
           as.sync_users
         end
@@ -20,7 +20,7 @@ namespace :redmine do
         ensure_infectors_loaded
         init_task
 
-        AuthSourceLdap.all.each do |as|
+        each_auth_source do |as|
           trace "Synchronizing '#{as.name}' groups..."
           as.sync_groups
         end
@@ -32,9 +32,15 @@ namespace :redmine do
         init_task
 
         AuthSourceLdap.activate_users! unless ENV['ACTIVATE_USERS'].nil?
-        AuthSourceLdap.all.each do |as|
+        each_auth_source do |as|
           trace "Synchronizing '#{as.name}' groups and users..."
           as.sync_all
+        end
+      end
+
+      def each_auth_source
+        AuthSourceLdap.all.each do |as|
+          ENV['DRY_RUN'].nil? ? yield(as) : as.dry_run { yield as }
         end
       end
 
@@ -58,13 +64,7 @@ namespace :redmine do
           AuthSourceLdap.trace_level = ENV['LOG_LEVEL'].to_sym
         end
 
-        unless ENV['DRY_RUN'].nil?
-          # Nothing is saved, so there are no changes to summarize
-          AuthSourceLdap.trace_level = :debug if AuthSourceLdap.trace_level == :summary
-          trace "\n!!! Dry-run execution !!!\n"
-          User.send :include, LdapSync::DryRun::User
-          Group.send :include, LdapSync::DryRun::Group
-        end
+        trace "\n!!! Dry-run execution, everything is undone at the end !!!\n" unless ENV['DRY_RUN'].nil?
       end
     end
 

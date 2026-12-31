@@ -15,6 +15,9 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with Redmine LDAP Sync.  If not, see <http://www.gnu.org/licenses/>.
+require 'fileutils'
+require 'tmpdir'
+
 module LdapSync::Infectors::AuthSourceLdap
 
   module InstanceMethods
@@ -42,7 +45,7 @@ module LdapSync::Infectors::AuthSourceLdap
       return yield if @sync_report || !running_rake? || trace_level != :summary
 
       begin
-        @sync_report = LdapSync::SyncReport.new(name)
+        @sync_report = LdapSync::SyncReport.new(name, :dry_run => @dry_run_cache.present?)
         yield
       rescue => e
         @sync_report.failed(e)
@@ -51,6 +54,29 @@ module LdapSync::Infectors::AuthSourceLdap
         puts @sync_report.to_s
         @sync_report = nil
       end
+    end
+
+    # Synchronizes for real what is called inside the block, logs it and then undoes it:
+    # the database is rolled back, no mail is sent and only a copy of the cache is changed.
+    def dry_run
+      Dir.mktmpdir do |dir|
+        FileUtils.cp_r "#{cache_root}/.", dir
+        @dry_run_cache, @dyngroups_cache, @closure_cache = dir, nil, nil
+
+        with_sync_report do
+          # Mails are delivered inline so that none is left to be sent after the block
+          ::Mailer.with_synched_deliveries do
+            ::Mailer.with_deliveries(false) do
+              self.class.transaction(:requires_new => true) do
+                yield
+                raise ActiveRecord::Rollback
+              end
+            end
+          end
+        end
+      end
+    ensure
+      @dry_run_cache, @dyngroups_cache, @closure_cache = nil, nil, nil
     end
 
     private def synchronize_groups
@@ -418,6 +444,8 @@ module LdapSync::Infectors::AuthSourceLdap
       end
 
       def cache_root
+        return @dry_run_cache if @dry_run_cache
+
         root_path = Rails.root.join("tmp/ldap_cache/#{self.id}")
         FileUtils.mkdir_p root_path unless File.exist? root_path
 
