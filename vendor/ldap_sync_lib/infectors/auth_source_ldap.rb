@@ -21,12 +21,46 @@ module LdapSync::Infectors::AuthSourceLdap
     include LdapSync::EntityManager
 
     public
+    def sync_all
+      with_sync_report do
+        sync_groups
+        sync_users
+      end
+    end
+
     def sync_groups
+      with_sync_report { synchronize_groups }
+    end
+
+    def sync_users
+      with_sync_report { synchronize_users }
+    end
+
+    # Logs what is synchronized inside the block as one short summary, unless another
+    # trace level was chosen. Nested calls are part of the outermost summary.
+    def with_sync_report
+      return yield if @sync_report || !running_rake? || trace_level != :summary
+
+      begin
+        @sync_report = LdapSync::SyncReport.new(name)
+        yield
+      rescue => e
+        @sync_report.failed(e)
+        raise
+      ensure
+        puts @sync_report.to_s
+        @sync_report = nil
+      end
+    end
+
+    private def synchronize_groups
       if connect_as_user?
-        trace "   -> Cannot synchronize: no account/password configured"; return
+        trace "   -> Cannot synchronize: no account/password configured"
+        @sync_report&.skipped 'no account/password configured'; return
       end
       unless setting.active?
-        trace "   -> Ldap sync is disabled: skipping"; return
+        trace "   -> Ldap sync is disabled: skipping"
+        @sync_report&.skipped 'ldap sync is disabled'; return
       end
       unless setting.sync_group_fields? || setting.create_groups? || setting.sync_dyngroups?
         trace "   -> No attributes to sync: skipping"; return
@@ -50,25 +84,31 @@ module LdapSync::Infectors::AuthSourceLdap
       end
     end
 
-    def sync_users
+    private def synchronize_users
       if connect_as_user?
-        trace "   -> Cannot synchronize: no account/password configured"; return
+        trace "   -> Cannot synchronize: no account/password configured"
+        @sync_report&.skipped 'no account/password configured'; return
       end
       unless setting.active?
-        trace "   -> Ldap sync is disabled: skipping"; return
+        trace "   -> Ldap sync is disabled: skipping"
+        @sync_report&.skipped 'ldap sync is disabled'; return
       end
 
       @closure_cache = new_memory_cache if setting.nested_groups_enabled?
 
       with_ldap_connection do |_|
+        @sync_report&.checked :user, ldap_users.values.sum(&:size)
+
         ldap_users[:locked].each do |login|
           user = self.users.where("LOWER(login) = ?", login.downcase).first
 
           if user.try(:active?)
             if user.lock!
               change user.login, "-- Locked active user '#{user.login}' (#{user.name})"
+              @sync_report&.change :user, user.login, 'locked: user locked on ldap'
             else
               change user.login, "-- Failed to lock active user '#{user.login}'"
+              @sync_report&.problem 'could not lock user', user.login
             end
           elsif user.present?
             trace "-- Not locking locked user '#{user.login}'"
@@ -83,8 +123,10 @@ module LdapSync::Infectors::AuthSourceLdap
           if user.try(:active?)
             if user.archive!
               change user.login, "-- Archived active user '#{user.login}' (#{user.name})"
+              @sync_report&.change :user, user.login, 'archived: user deleted on ldap'
             else
               change user.login, "-- Failed to archive active user '#{user.login}'"
+              @sync_report&.problem 'could not archive user', user.login
             end
           elsif user.present?
             trace "-- Not archiving locked user '#{user.login}'"
@@ -145,6 +187,7 @@ module LdapSync::Infectors::AuthSourceLdap
         groupname = group_data[attr_groupname].first
         return unless setting.groupname_regexp =~ groupname
 
+        @sync_report&.checked :group
         group, is_new_group = find_or_create_group(groupname, group_data)
         return if group.nil?
 
@@ -161,6 +204,7 @@ module LdapSync::Infectors::AuthSourceLdap
 
         if setting.has_fixed_group? && !user.member_of_group?(setting.fixed_group)
           user.add_to_fixed_group
+          @sync_report&.change :user, user.login, "added to #{setting.fixed_group}"
         end
 
         changes = groups_changes(user)
@@ -171,15 +215,20 @@ module LdapSync::Infectors::AuthSourceLdap
         deleted = deleted_groups.any? ? ::Group.where("LOWER(lastname) in (?)", deleted_groups).to_a : []
         user.groups.delete(*deleted) unless deleted.empty?
 
+        @sync_report&.change :user, user.login, "added to #{added.map(&:lastname).join(', ')}" if added.any?
+        @sync_report&.change :user, user.login, "removed from #{deleted.map(&:lastname).join(', ')}" if deleted.any?
         trace_groups_changes_summary(user, changes, added, deleted)
       end
 
       def sync_user_fields(user, user_data = nil)
         return unless setting.active? && setting.sync_user_fields?
 
-        user.synced_fields = get_user_fields(user.login, user_data)
+        fields = get_user_fields(user.login, user_data)
+        previous = synced_values(user, fields)
+        user.synced_fields = fields
 
         if user.save
+          report_updated_fields :user, user.login, previous, synced_values(user, fields)
           user
         else
           error_message = if user.email_is_taken
@@ -189,6 +238,7 @@ module LdapSync::Infectors::AuthSourceLdap
           else
             "#{user.errors.full_messages.join('", "')}"
           end
+          @sync_report&.problem 'could not sync user', user.login, error_message.tr('"', '')
           error "Could not sync user '#{user.login}': \"#{error_message}\""; nil
         end
       end
@@ -221,7 +271,10 @@ module LdapSync::Infectors::AuthSourceLdap
             end
           end
         end
-        change user.login, message if message
+        return unless message
+
+        change user.login, message
+        @sync_report&.change :user, user.login, message.delete_prefix('   -> ')
       end
 
       def sync_admin_privilege(user)
@@ -231,23 +284,48 @@ module LdapSync::Infectors::AuthSourceLdap
           unless user.admin?
             user.set_admin!
             change user.login, "   -> granted admin privileges: member of group '#{setting.admin_group}'"
+            @sync_report&.change :user, user.login, 'granted admin privileges'
           end
         else
           if user.admin?
             user.unset_admin!
             change user.login, "   -> revoked admin privileges: not member of group '#{setting.admin_group}'"
+            @sync_report&.change :user, user.login, 'revoked admin privileges'
           end
         end
       end
 
       def sync_group_fields(group, group_data)
-        group.synced_fields = get_group_fields(group.name, group_data)
+        fields = get_group_fields(group.name, group_data)
+        previous = synced_values(group, fields)
+        group.synced_fields = fields
 
         if group.save
+          report_updated_fields :group, group.lastname, previous, synced_values(group, fields)
           group
         else
+          @sync_report&.problem 'could not sync group', group.lastname, group.errors.full_messages.join(', ')
           change group.name, "-- Could not sync group '#{group.lastname}': \"#{group.errors.full_messages.join('", "')}\""; nil
         end
+      end
+
+      # Current values of the given synced fields, by field name
+      def synced_values(record, fields)
+        return {} if @sync_report.nil?
+
+        fields.keys.each_with_object({}) do |field, values|
+          if record.is_a?(::User) && ::User::STANDARD_FIELDS.include?(field)
+            values[field] = record.send(field).to_s
+          elsif custom_value = record.custom_field_values.detect {|v| v.custom_field_id.to_s == field }
+            values[custom_value.custom_field.name] = Array(custom_value.value).map(&:to_s).reject(&:empty?)
+          end
+        end
+      end
+
+      # Only the names of the fields are logged, their values may be personal data
+      def report_updated_fields(kind, name, previous, current)
+        updated = current.keys.reject {|field| current[field] == previous[field] }
+        @sync_report&.change kind, name, "updated #{updated.join(', ')}" if updated.any?
       end
 
       def find_or_create_group(groupname, group_data = nil)
@@ -260,8 +338,10 @@ module LdapSync::Infectors::AuthSourceLdap
         end
 
         if group.save
+          @sync_report&.change :group, group.lastname, 'created'
           return group, true
         else
+          @sync_report&.problem 'could not create group', groupname, group.errors.full_messages.join(', ')
           change group.name, "Could not create group '#{groupname}': \"#{group.errors.full_messages.join('", "')}\""
           return nil, false
         end
@@ -289,6 +369,7 @@ module LdapSync::Infectors::AuthSourceLdap
         end
 
         if user.save
+          @sync_report&.change :user, user.login, 'created'
           return user, true
         else
           error_message = if user.email_is_taken
@@ -298,6 +379,7 @@ module LdapSync::Infectors::AuthSourceLdap
           else
             "#{user.errors.full_messages.join('", "')}"
           end
+          @sync_report&.problem 'could not create user', user.login, error_message.tr('"', '')
           change user.login, "-- Could not create user '#{user.login}': \"#{error_message}\""; nil
         end
       end
@@ -413,7 +495,8 @@ module LdapSync::Infectors::AuthSourceLdap
 
       def trace(msg = nil, options = {}, &block)
         return if trace_level == :silent || msg.nil?
-        if !running_rake?
+        return if @sync_report
+        if !running_rake? || trace_level == :summary
           logger.error(block_given? ? yield : msg) if options[:level] == :error
           return
         end
@@ -462,7 +545,7 @@ module LdapSync::Infectors::AuthSourceLdap
       delegate :has_fixed_group?, :fixed_group, :sync_on_login?, :to => :setting, :allow_nil => true
       cattr_accessor :activate_users, :running_rake, :dyngroups_updated
       cattr_accessor :trace_level do
-        :debug
+        :summary
       end
     end
   end

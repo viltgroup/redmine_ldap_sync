@@ -127,15 +127,17 @@ class LdapSettingsController < ApplicationController
       result << "▶ Starting manual sync for '#{source.name}'..."
       result << ""
 
-      result << "── Groups ──"
-      source.sync_groups
-      result << "✓ Groups synchronized"
-      result << ""
+      source.with_sync_report do
+        result << "── Groups ──"
+        source.sync_groups
+        result << "✓ Groups synchronized"
+        result << ""
 
-      result << "── Users ──"
-      source.sync_users
-      result << "✓ Users synchronized"
-      result << ""
+        result << "── Users ──"
+        source.sync_users
+        result << "✓ Users synchronized"
+        result << ""
+      end
       result << "✓ Sync completed successfully."
 
       # Frissítjük a last_run_at értéket

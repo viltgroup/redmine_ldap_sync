@@ -73,8 +73,7 @@ module LdapSync
       Thread.new do
         begin
           AuthSourceLdap.running_rake!
-          source.sync_groups
-          source.sync_users
+          source.sync_all
         rescue => e
           Rails.logger.error "LdapSync Scheduler error for #{source.name}: #{e.message}"
         end

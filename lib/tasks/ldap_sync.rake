@@ -27,7 +27,16 @@ namespace :redmine do
       end
 
       desc "Synchronize both redmine's users and groups with LDAP"
-      task :sync_all => [:sync_groups, :sync_users]
+      task :sync_all => :environment do |t, args|
+        ensure_infectors_loaded
+        init_task
+
+        AuthSourceLdap.activate_users! unless ENV['ACTIVATE_USERS'].nil?
+        AuthSourceLdap.all.each do |as|
+          trace "Synchronizing '#{as.name}' groups and users..."
+          as.sync_all
+        end
+      end
 
       def ensure_infectors_loaded
         # to_prepare nem fut rake task-nál, ezért itt töltjük be az infectorokat
@@ -45,11 +54,13 @@ namespace :redmine do
           ActiveRecord::Base.logger.level = Logger::WARN
         end
 
-        if %w(debug error change silent).include? ENV['LOG_LEVEL']
+        if %w(summary debug error change silent).include? ENV['LOG_LEVEL']
           AuthSourceLdap.trace_level = ENV['LOG_LEVEL'].to_sym
         end
 
         unless ENV['DRY_RUN'].nil?
+          # Nothing is saved, so there are no changes to summarize
+          AuthSourceLdap.trace_level = :debug if AuthSourceLdap.trace_level == :summary
           trace "\n!!! Dry-run execution !!!\n"
           User.send :include, LdapSync::DryRun::User
           Group.send :include, LdapSync::DryRun::Group
@@ -58,7 +69,7 @@ namespace :redmine do
     end
 
     def trace(msg)
-      return if [:silent, :error, :change].include?(AuthSourceLdap.trace_level)
+      return if [:summary, :silent, :error, :change].include?(AuthSourceLdap.trace_level)
       puts msg
     end
 

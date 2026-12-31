@@ -1,4 +1,5 @@
 require 'entity_manager'
+require 'sync_report'
 
 module LdapSync::Infectors
   Dir[File.join(File.dirname(__FILE__), "infectors", "*.rb")].each do |file|

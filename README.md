@@ -173,6 +173,26 @@ bundle exec rake redmine:plugins:ldap_sync:sync_users RAILS_ENV=production
 
 ---
 
+## Logging
+
+Each synchronization logs one short block to the standard output: a line with the totals, then a line for each user or group that was changed and for each kind of problem. Only the names of updated fields are logged, not their values.
+
+```
+[LDAP sync] Company LDAP: checked 12 groups, 340 users in 8.4s; changed 1 group, 2 users; 3 problems
+[LDAP sync]   group redmine_qa: created
+[LDAP sync]   user john.doe: updated mail; added to redmine_qa
+[LDAP sync]   user jane.roe: locked: user locked on ldap
+[LDAP sync]   could not create user svc.backup, svc.print, svc.scan: Email cannot be blank
+```
+
+When nothing changed, only the first line is logged. For the rake tasks, `LOG_LEVEL` selects another level: `debug` (every step), `change`, `error` or `silent`:
+
+```bash
+bundle exec rake redmine:plugins:ldap_sync:sync_all LOG_LEVEL=debug RAILS_ENV=production
+```
+
+---
+
 ## Testing the Connection
 
 Use the **Test tab** to verify your LDAP configuration:
