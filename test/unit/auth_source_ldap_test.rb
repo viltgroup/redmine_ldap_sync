@@ -336,7 +336,22 @@ class AuthSourceLdapTest < ActiveSupport::TestCase
 
     AuthSourceLdap.activate_users!
     @auth_source.sync_users
-    assert user1.locked?
+    assert user1.reload.locked?
+  end
+
+  test "#sync_users should not activate locked users that are members of the required group" do
+    @ldap_setting.fixed_group = nil
+    @ldap_setting.required_group = 'therß'
+    @ldap_setting.account_flags = 'description'
+    @ldap_setting.account_locked_test = "flags.include? 'Earheart'"
+    assert @ldap_setting.save, @ldap_setting.errors.full_messages.join(', ')
+
+    user = User.find_by_login 'loadgeek'
+    assert user.active?
+
+    @auth_source.sync_users
+    assert user.reload.member_of_group?('therß')
+    assert user.locked?
   end
 
   test "#sync_users script output should be verbose when running on rake with level :debug" do

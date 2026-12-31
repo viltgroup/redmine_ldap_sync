@@ -261,11 +261,11 @@ module LdapSync::Infectors::AuthSourceLdap
             end
           end
         elsif user.locked?
-          unless setting.has_required_group? && !user.member_of_group?(setting.required_group) || flags && (deleted || locked)
+          unless deleted || locked || setting.has_required_group? && !user.member_of_group?(setting.required_group)
             if setting.has_required_group?
               user.activate!
               "   -> activated: member of group '#{setting.required_group}'"
-            elsif activate_users? && (!flags || !(deleted || locked))
+            elsif activate_users?
               user.activate!
               "   -> activated: ACTIVATE_USERS flag is on"
             end
